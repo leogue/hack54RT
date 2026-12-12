@@ -42,7 +42,7 @@ Sur le Pi : `systemctl status hack54-backend`, `sudo systemctl restart hack54-ba
 # Mac (service réseau de l'adaptateur USB-Ethernet, ici AX88179B ; pas de routeur = le Wi-Fi garde Internet)
 sudo networksetup -setmanual "AX88179B" 10.54.0.1 255.255.255.0
 # Pi
-sudo nmcli con mod "Wired connection 1" ipv4.method manual ipv4.addresses 10.54.0.2/24 ipv4.never-default yes && sudo nmcli con up "Wired connection 1"
+sudo nmcli con mod "Wired connection 1" ipv4.method manual ipv4.addresses 10.54.0.2/24 ipv4.never-default yes ipv6.method link-local ipv4.dad-timeout 0 && sudo nmcli con up "Wired connection 1"
 ```
 
 Puis sur le Mac : ⚙ → `http://10.54.0.2:8000` (ou `http://4n01.local:8000` par le Wi-Fi). La page Record indique quels capteurs sont disponibles (et pourquoi pas).
