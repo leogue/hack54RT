@@ -36,7 +36,16 @@ scripts/install-pi.sh                 # par défaut pi@4n01.local (autre hôte :
 
 Sur le Pi : `systemctl status hack54-backend`, `sudo systemctl restart hack54-backend`, `journalctl -u hack54-backend -f`.
 
-Puis sur le Mac : ⚙ → `http://4n01.local:8000`. La page Record indique quels capteurs sont disponibles (et pourquoi pas).
+### Câble Ethernet Mac ↔ Pi (IPv4 fixe, marche avec ou sans Wi-Fi)
+
+```sh
+# Mac (service réseau de l'adaptateur USB-Ethernet, ici AX88179B ; pas de routeur = le Wi-Fi garde Internet)
+sudo networksetup -setmanual "AX88179B" 10.54.0.1 255.255.255.0
+# Pi
+sudo nmcli con mod "Wired connection 1" ipv4.method manual ipv4.addresses 10.54.0.2/24 ipv4.never-default yes && sudo nmcli con up "Wired connection 1"
+```
+
+Puis sur le Mac : ⚙ → `http://10.54.0.2:8000` (ou `http://4n01.local:8000` par le Wi-Fi). La page Record indique quels capteurs sont disponibles (et pourquoi pas).
 
 ## Utilisation
 
