@@ -1,0 +1,1 @@
+{"root":["./src/main.tsx","./src/router.tsx","./src/components/empty.tsx","./src/components/layout.tsx","./src/components/livecharts.tsx","./src/components/toaster.ts","./src/lib/api.ts","./src/lib/chart.ts","./src/lib/live.ts","./src/routes/drones.tsx","./src/routes/record.tsx","./src/routes/recordings.tsx"],"version":"5.9.3"}

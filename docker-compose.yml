@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hack54
+      POSTGRES_PASSWORD: hack54
+      POSTGRES_DB: hack54
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hack54"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  pgdata:

@@ -1,0 +1,32 @@
+{
+  "name": "hack54rt-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@proteus-uikit/colors": "file:vendor/proteus-uikit-colors-5.1.16.tgz",
+    "@proteus-uikit/core": "file:vendor/proteus-uikit-core-6.23.0.tgz",
+    "@proteus-uikit/icons": "file:vendor/proteus-uikit-icons-6.16.0.tgz",
+    "@tanstack/react-query": "^5.0.0",
+    "@tanstack/react-router": "^1.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "recharts": "^2.15.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^5.0.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.1.0"
+  },
+  "overrides": {
+    "@proteus-uikit/colors": "file:vendor/proteus-uikit-colors-5.1.16.tgz",
+    "@proteus-uikit/icons": "file:vendor/proteus-uikit-icons-6.16.0.tgz"
+  }
+}
