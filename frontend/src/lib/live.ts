@@ -17,10 +17,22 @@ export interface Device {
     series: { t: number; rssi: number }[];
 }
 
+/** Drone vu en Remote ID (ASTM Wi-Fi / BLE ou signalement français). Champs du dernier message. */
+export interface RemoteIdDrone {
+    key: string; // identifiant RID, sinon MAC
+    mac: string | null;
+    kind: string | null; // wifi_beacon | fr_beacon | ble
+    rssi: number | null;
+    lastSeen: number;
+    count: number;
+    fields: Record<string, unknown>;
+}
+
 export interface LiveState {
     connected: boolean;
     status: Status | null;
     devices: Map<string, Device>;
+    remoteIds: Map<string, RemoteIdDrone>;
     rfSweep: { f0: number; step: number; bins: number[]; t: number } | null;
     rfPeak: { t: number; power: number; freq: number }[];
     annotations: Annotation[];
@@ -32,6 +44,7 @@ let state: LiveState = {
     connected: false,
     status: null,
     devices: new Map(),
+    remoteIds: new Map(),
     rfSweep: null,
     rfPeak: [],
     annotations: [],
@@ -84,6 +97,22 @@ function ingest(items: Observation[]) {
                 d.series.push({ t, rssi: o.rssi });
                 if (d.series.length > MAX_POINTS) d.series.splice(0, d.series.length - MAX_POINTS);
             }
+        } else if (o.source === "remoteid") {
+            const f = (o.extra ?? {}) as Record<string, unknown>;
+            const key = (typeof f.id === "string" && f.id) || o.mac || "?";
+            const prev = state.remoteIds.get(key);
+            // Les messages ODID arrivent séparément (Basic ID, Location...) : on fusionne
+            const fields = { ...(prev?.fields ?? {}) };
+            for (const [k, v] of Object.entries(f)) if (v != null) fields[k] = v;
+            state.remoteIds.set(key, {
+                key,
+                mac: o.mac ?? prev?.mac ?? null,
+                kind: o.kind ?? null,
+                rssi: o.rssi ?? prev?.rssi ?? null,
+                lastSeen: t,
+                count: (prev?.count ?? 0) + 1,
+                fields,
+            });
         } else if (o.source === "rf") {
             if (o.extra?.bins && o.extra.f0 != null && o.extra.step != null) {
                 rfSweep = { f0: o.extra.f0, step: o.extra.step, bins: o.extra.bins, t };
@@ -98,7 +127,7 @@ function ingest(items: Observation[]) {
     rateWindow.push({ t: now, n: items.length });
     rateWindow = rateWindow.filter((r) => r.t > now - 5000);
     const rate = rateWindow.reduce((s, r) => s + r.n, 0) / 5;
-    emit({ devices, rfSweep, rfPeak, rate });
+    emit({ devices, rfSweep, rfPeak, rate, remoteIds: state.remoteIds });
 }
 
 function connect() {
@@ -136,7 +165,8 @@ export function startLive() {
 
 export function clearLive() {
     state.devices.clear();
-    emit({ devices: state.devices, rfSweep: null, rfPeak: [] });
+    state.remoteIds.clear();
+    emit({ devices: state.devices, remoteIds: state.remoteIds, rfSweep: null, rfPeak: [] });
 }
 
 export function setAnnotations(annotations: Annotation[]) {

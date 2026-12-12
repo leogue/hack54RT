@@ -52,6 +52,7 @@ export interface Recording {
     collectors: string[];
     started_at: string;
     ended_at: string | null;
+    files?: string[] | null;
     annotation_count: number;
     observation_count: number;
 }
@@ -77,11 +78,12 @@ export interface Status {
     capture: { running: boolean; collectors: string[]; errors: Record<string, string> };
     recording_id: number | null;
     stats: { received: number; stored: number };
+    wifi_channels?: number[] | null;
 }
 
 export interface Observation {
     ts: number;
-    source: "wifi" | "rf";
+    source: "wifi" | "rf" | "remoteid";
     kind?: string | null;
     mac?: string | null;
     ssid?: string | null;
@@ -89,6 +91,7 @@ export interface Observation {
     channel?: number | null;
     freq_hz?: number | null;
     power_db?: number | null;
+    frame_len?: number | null;
     extra?: { f0?: number; step?: number; bins?: number[]; [k: string]: unknown } | null;
 }
 

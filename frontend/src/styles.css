@@ -308,3 +308,25 @@ tr.is-drone td:first-child {
     font-family: var(--font-mono);
     font-size: 18px;
 }
+
+/* ---- canaux Wi-Fi ---- */
+.channels-row {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.channels-row .pu6-input-group {
+    flex: 1;
+    min-width: 120px;
+}
+
+td.row-action {
+    width: 1%;
+    white-space: nowrap;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+tr:not(:hover) td.row-action .pu6-button {
+    visibility: hidden;
+}

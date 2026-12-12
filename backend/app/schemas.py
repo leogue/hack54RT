@@ -28,6 +28,7 @@ class RecordingStart(BaseModel):
     drone_id: int | None = None
     notes: str | None = None
     collectors: list[str] | None = None  # None = garder la capture en cours, sinon ["simulated"]
+    wifi_channels: list[int] | None = None  # None / vide = balayage par défaut
 
 
 class RecordingPatch(BaseModel):
@@ -46,6 +47,7 @@ class RecordingOut(BaseModel):
     collectors: list[str]
     started_at: datetime
     ended_at: datetime | None
+    files: list[str] | None = None
     annotation_count: int = 0
     observation_count: int = 0
 
@@ -67,3 +69,8 @@ class AnnotationOut(BaseModel):
 
 class CaptureStart(BaseModel):
     collectors: list[str]
+    wifi_channels: list[int] | None = None
+
+
+class WifiChannels(BaseModel):
+    channels: list[int] = []

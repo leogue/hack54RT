@@ -14,7 +14,7 @@ dependencies = [
 
 [project.optional-dependencies]
 # Capture Wi-Fi réelle (ALFA en mode monitor), à installer sur le Raspberry Pi
-capture = ["scapy>=2.5"]
+capture = ["scapy>=2.5", "bleak>=0.22"]
 
 [tool.uv]
 package = false

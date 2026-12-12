@@ -11,6 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { RfPeakChart, RssiChart, SpectrumChart } from "../components/LiveCharts";
 import { Empty } from "../components/Empty";
+import { RemoteIdPanel } from "../components/RemoteIdPanel";
 import { notifyError } from "../components/toaster";
 import {
     ANNOTATION_TYPES,
@@ -51,6 +52,10 @@ export function RecordPage() {
     const [name, setName] = useState("");
     const [droneId, setDroneId] = useState<number | null>(null);
     const [selectedCollectors, setSelectedCollectors] = useState<string[] | null>(null);
+    const [channelsText, setChannelsText] = useState("");
+    const wifiChannels = parseChannels(channelsText);
+    const activeChannels = live.status?.wifi_channels ?? null;
+    const wifiRunning = live.status?.capture.collectors.includes("wifi") ?? false;
     const available = collectorsQ.data?.filter((c) => c.available) ?? [];
     const chosen = selectedCollectors ?? (available.some((c) => c.name !== "simulated")
         ? available.filter((c) => c.name !== "simulated").map((c) => c.name)
@@ -65,7 +70,7 @@ export function RecordPage() {
         mutationFn: () =>
             api<Recording>("/api/recordings/start", {
                 method: "POST",
-                json: { name: name || null, drone_id: droneId, collectors: chosen },
+                json: { name: name || null, drone_id: droneId, collectors: chosen, wifi_channels: wifiChannels },
             }),
         onSuccess: () => {
             setAnnotations([]);
@@ -80,10 +85,21 @@ export function RecordPage() {
         onError: notifyError,
     });
     const startCap = useMutation({
-        mutationFn: () => api("/api/capture/start", { method: "POST", json: { collectors: chosen } }),
+        mutationFn: () =>
+            api("/api/capture/start", { method: "POST", json: { collectors: chosen, wifi_channels: wifiChannels } }),
         onSuccess: invalidate,
         onError: notifyError,
     });
+    const setChannels = useMutation({
+        mutationFn: (channels: number[]) =>
+            api("/api/capture/wifi-channels", { method: "POST", json: { channels } }),
+        onError: notifyError,
+    });
+    /** Fixe les canaux écoutés ; appliqué tout de suite si la capture Wi-Fi tourne. */
+    const lockChannels = (channels: number[]) => {
+        setChannelsText(channels.join(","));
+        if (wifiRunning) setChannels.mutate(channels);
+    };
     const stopCap = useMutation({
         mutationFn: () => api("/api/capture/stop", { method: "POST" }),
         onSuccess: invalidate,
@@ -130,6 +146,7 @@ export function RecordPage() {
     const [pinned, setPinned] = useState<string[]>([]);
     const droneMac = (current?.drone?.mac ?? dronesQ.data?.find((d) => d.id === droneId)?.mac ?? "").toLowerCase();
     const devices = useMemo(() => [...live.devices.values()], [live.version]); // eslint-disable-line react-hooks/exhaustive-deps
+    const droneChannel = droneMac ? live.devices.get(droneMac)?.channel ?? null : null;
     const tRef = Math.max(0, ...devices.map((d) => d.lastSeen));
     const filtered = devices
         .filter((d) => !filter || d.mac.includes(filter.toLowerCase()) || d.ssid?.toLowerCase().includes(filter.toLowerCase()))
@@ -241,6 +258,41 @@ export function RecordPage() {
                                     ))}
                                     {collectorsQ.isError && <span className="muted">Backend injoignable</span>}
                                 </FormGroup>
+                                {chosen.includes("wifi") && (
+                                    <FormGroup
+                                        label="Canaux Wi-Fi"
+                                        helperText={
+                                            wifiRunning
+                                                ? `Écoute : ${activeChannels?.length ? activeChannels.join(", ") : "balayage complet"}`
+                                                : "Vide = balayage complet. Un seul canal = calé dessus."
+                                        }
+                                    >
+                                        <div className="row channels-row">
+                                            <InputGroup
+                                                className="mono"
+                                                placeholder="tous (ex : 6 ou 1,6,11)"
+                                                value={channelsText}
+                                                intent={channelsText && !wifiChannels.length ? "danger" : "none"}
+                                                onValueChange={setChannelsText}
+                                                onKeyDown={(e) => e.key === "Enter" && wifiRunning && setChannels.mutate(wifiChannels)}
+                                            />
+                                            {wifiRunning && (
+                                                <Button
+                                                    text="Appliquer"
+                                                    loading={setChannels.isPending}
+                                                    onClick={() => setChannels.mutate(wifiChannels)}
+                                                />
+                                            )}
+                                            {droneChannel != null && (
+                                                <Button
+                                                    minimal
+                                                    text={`Caler sur le drone (ch ${droneChannel})`}
+                                                    onClick={() => lockChannels([droneChannel])}
+                                                />
+                                            )}
+                                        </div>
+                                    </FormGroup>
+                                )}
                                 <Button
                                     intent="primary"
                                     icon="record"
@@ -357,6 +409,8 @@ export function RecordPage() {
                         </section>
                     </div>
 
+                    <RemoteIdPanel drones={[...live.remoteIds.values()]} now={Date.now()} />
+
                     <section className="panel">
                         <h3 className="panel-title pu6-heading-xs">
                             Émetteurs Wi-Fi vus ({devices.length})
@@ -380,6 +434,7 @@ export function RecordPage() {
                                         <th>Max</th>
                                         <th>Trames</th>
                                         <th>Vu il y a</th>
+                                        <th />
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -409,6 +464,20 @@ export function RecordPage() {
                                                 <td className="mono muted">{d.maxRssi?.toFixed(0) ?? ""}</td>
                                                 <td className="mono">{d.count}</td>
                                                 <td className="mono muted">{((tRef - d.lastSeen) / 1000).toFixed(0)} s</td>
+                                                <td className="row-action">
+                                                    {d.channel != null && (
+                                                        <Button
+                                                            minimal
+                                                            small
+                                                            text="Caler"
+                                                            title={`Écouter seulement le canal ${d.channel}`}
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                lockChannels([d.channel!]);
+                                                            }}
+                                                        />
+                                                    )}
+                                                </td>
                                             </tr>
                                         );
                                     })}
@@ -423,4 +492,12 @@ export function RecordPage() {
             </div>
         </>
     );
+}
+
+/** "1, 6,11" -> [1, 6, 11] ; texte invalide ou vide -> [] (= balayage complet). */
+function parseChannels(text: string): number[] {
+    const parts = text.split(/[\s,;]+/).filter(Boolean);
+    const nums = parts.map(Number);
+    if (!nums.length || nums.some((n) => !Number.isInteger(n) || n < 1 || n > 233)) return [];
+    return [...new Set(nums)].sort((a, b) => a - b);
 }

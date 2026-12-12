@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     data_dir: str = "./data"
 
     # rtl_power : plage de fréquences "debut:fin:pas" et intégration (s)
-    rtl_power_range: str = "2400M:2500M:500k"
+    rtl_power_range: str = "400M:1700M:1M"
     rtl_power_interval: int = 1
     rtl_power_gain: str = "30"
 

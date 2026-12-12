@@ -1,4 +1,4 @@
-"""Collecteur simulé : faux points d'accès Wi-Fi, un drone, un téléphone et un spectre 2,4 GHz.
+"""Collecteur simulé : faux points d'accès Wi-Fi, un drone (avec Remote ID), un téléphone et un spectre 400-1700 MHz.
 
 Permet de développer le frontend et le stockage sans ALFA ni RTL-SDR.
 """
@@ -10,6 +10,7 @@ import math
 import random
 import time
 
+from ..remoteid import decode_vendor_ie, encode_test_pack
 from .base import Collector
 
 DEVICES = [
@@ -70,11 +71,32 @@ class SimulatedCollector(Collector):
             if now - last_sweep >= 1.0:
                 last_sweep = now
                 self.emit(self._sweep(now, phase))
+                self.emit(self._remote_id(now, t0))
             await asyncio.sleep(0.2)
 
+    def _remote_id(self, now: float, t0: float) -> dict:
+        """Faux drone Remote ID (beacon Wi-Fi ASTM) qui tourne autour du Quartier Estienne."""
+        a = (now - t0) / 90 * 2 * math.pi
+        pack = encode_test_pack(
+            uas_id="1581F5FKD229400D3TZC", lat=48.8156 + 0.002 * math.sin(a), lon=7.7893 + 0.003 * math.cos(a),
+            alt=190 + 10 * math.sin(a), height=50 + 10 * math.sin(a), speed=9.5, direction=(math.degrees(a) + 90) % 360,
+            op_lat=48.8150, op_lon=7.7880, self_id="Simulation 54RT", operator_id="FRA54RTsimu0001",
+        )
+        proto, fields = decode_vendor_ie(bytes.fromhex("fa0bbc0d") + b"\x00" + pack)
+        return {
+            "ts": now,
+            "source": "remoteid",
+            "kind": "wifi_beacon",
+            "mac": "60:60:1f:5a:3f:1c",
+            "rssi": round(self._rssi["60:60:1f:5a:3f:1c"], 1),
+            "channel": 6,
+            "extra": {"protocol": proto, **fields},
+        }
+
     def _sweep(self, now: float, phase: float) -> dict:
-        f0, step, n = 2_400_000_000.0, 500_000.0, 200
-        drone_center = 2_437_000_000.0  # canal 6
+        # Même plage que la vraie clé RTL-SDR par défaut : 400-1700 MHz, pas de 1 MHz
+        f0, step, n = 400_000_000.0, 1_000_000.0, 1300
+        drone_center = 868_000_000.0  # radiocommande 868 MHz
         bins = []
         for i in range(n):
             f = f0 + i * step

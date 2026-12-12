@@ -21,7 +21,7 @@ from .models import Observation
 
 log = logging.getLogger("engine")
 
-OBS_FIELDS = ("source", "kind", "mac", "ssid", "rssi", "channel", "freq_hz", "power_db", "extra")
+OBS_FIELDS = ("source", "kind", "mac", "ssid", "rssi", "channel", "freq_hz", "power_db", "frame_len", "extra")
 
 
 class Engine:
@@ -33,6 +33,8 @@ class Engine:
         self._loop: asyncio.AbstractEventLoop | None = None
         self._task: asyncio.Task | None = None
         self.stats = {"received": 0, "stored": 0}
+        # Canaux Wi-Fi choisis pour la capture (None = balayage par défaut de la config)
+        self.wifi_channels: list[int] | None = None
 
     # ---------- cycle de vie ----------
     async def startup(self) -> None:
@@ -69,9 +71,30 @@ class Engine:
             if not ok:
                 raise ValueError(f"{name} indisponible : {reason}")
             col = cls(self.emit)
+            if hasattr(col, "set_channels"):
+                col.set_channels(self.wifi_channels)
             await col.start()
             self.collectors[name] = col
             log.info("collecteur %s démarré", name)
+        await self.broadcast_status()
+
+    def set_recording_files(self, recording_id: int | None) -> list[str]:
+        """Ouvre un pcap dédié à l'enregistrement (ou revient au pcap live) ; renvoie les chemins."""
+        paths = []
+        for col in self.collectors.values():
+            if hasattr(col, "set_recording"):
+                try:
+                    paths.append(col.set_recording(recording_id))
+                except Exception:
+                    log.exception("rotation pcap")
+        return paths
+
+    async def set_wifi_channels(self, channels: list[int] | None) -> None:
+        """Choisit les canaux Wi-Fi ; appliqué à chaud si la capture Wi-Fi tourne."""
+        self.wifi_channels = sorted(set(channels)) if channels else None
+        col = self.collectors.get("wifi")
+        if col is not None and hasattr(col, "set_channels"):
+            col.set_channels(self.wifi_channels)
         await self.broadcast_status()
 
     async def stop_capture(self) -> None:
@@ -92,6 +115,7 @@ class Engine:
             },
             "recording_id": self.recording_id,
             "stats": self.stats,
+            "wifi_channels": self.wifi_channels,
         }
 
     # ---------- WebSocket ----------
@@ -126,7 +150,7 @@ class Engine:
                     self.stats["stored"] += len(batch)
                 except Exception:
                     log.exception("écriture des observations")
-            await self.broadcast({"type": "observations", "recording_id": rec, "items": batch})
+            await self.broadcast({"type": "observations", "recording_id": rec, "items": [_live_view(o) for o in batch]})
 
     async def _store(self, recording_id: int, batch: list[dict]) -> None:
         rows = []
@@ -138,6 +162,21 @@ class Engine:
         async with SessionLocal() as db:
             await db.execute(insert(Observation), rows)
             await db.commit()
+
+
+LIVE_MAX_BINS = 512
+
+
+def _live_view(o: dict) -> dict:
+    """Pour le live seulement : un sweep large est réduit à 512 points (max par paquet).
+    La base garde toujours le sweep complet."""
+    extra = o.get("extra")
+    bins = extra.get("bins") if isinstance(extra, dict) else None
+    if not bins or len(bins) <= LIVE_MAX_BINS:
+        return o
+    k = -(-len(bins) // LIVE_MAX_BINS)
+    small = [max(bins[i : i + k]) for i in range(0, len(bins), k)]
+    return {**o, "extra": {**extra, "bins": small, "step": extra["step"] * k}}
 
 
 engine = Engine()

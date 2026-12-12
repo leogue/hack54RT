@@ -9,11 +9,27 @@ Installer sur le Pi : sudo apt install rtl-sdr
 from __future__ import annotations
 
 import asyncio
+import glob
 import shutil
 from datetime import datetime
 
 from ..config import settings
 from .base import Collector
+
+
+# Clés RTL2832U courantes (Realtek 0bda:2838 / 2832, plus quelques clones)
+RTL_USB_IDS = {("0bda", "2838"), ("0bda", "2832"), ("0ccd", "00a9"), ("185b", "0620"), ("1d19", "1101")}
+
+
+def _dongle_present() -> bool:
+    for dev in glob.glob("/sys/bus/usb/devices/*"):
+        try:
+            with open(f"{dev}/idVendor") as v, open(f"{dev}/idProduct") as p:
+                if (v.read().strip(), p.read().strip()) in RTL_USB_IDS:
+                    return True
+        except OSError:
+            continue
+    return False
 
 
 class RtlPowerCollector(Collector):
@@ -25,11 +41,15 @@ class RtlPowerCollector(Collector):
         super().__init__(emit)
         self._proc: asyncio.subprocess.Process | None = None
         self._task: asyncio.Task | None = None
+        self._err_task: asyncio.Task | None = None
+        self._last_err: str | None = None
 
     @classmethod
     def availability(cls):
         if not shutil.which("rtl_power"):
             return False, "rtl_power introuvable (sudo apt install rtl-sdr)"
+        if not _dongle_present():
+            return False, "clé RTL-SDR non détectée (USB)"
         return True, None
 
     async def start(self) -> None:
@@ -40,9 +60,21 @@ class RtlPowerCollector(Collector):
             "-g", settings.rtl_power_gain,
             "-",
             stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.PIPE,
         )
         self._task = asyncio.create_task(self._read())
+        self._err_task = asyncio.create_task(self._drain())
+
+    async def _drain(self) -> None:
+        """Lit stderr en continu (sinon le tube se remplit) et garde la dernière ligne utile."""
+        assert self._proc and self._proc.stderr
+        while True:
+            line = await self._proc.stderr.readline()
+            if not line:
+                return
+            text = line.decode(errors="replace").strip()
+            if text:
+                self._last_err = text[:160]
 
     async def stop(self) -> None:
         if self._proc and self._proc.returncode is None:
@@ -51,9 +83,10 @@ class RtlPowerCollector(Collector):
                 await asyncio.wait_for(self._proc.wait(), 3)
             except asyncio.TimeoutError:
                 self._proc.kill()
-        if self._task:
-            self._task.cancel()
-        self._proc = self._task = None
+        for t in (self._task, self._err_task):
+            if t:
+                t.cancel()
+        self._proc = self._task = self._err_task = None
 
     async def _read(self) -> None:
         assert self._proc and self._proc.stdout
@@ -62,7 +95,8 @@ class RtlPowerCollector(Collector):
         while True:
             line = await self._proc.stdout.readline()
             if not line:
-                self.error = "rtl_power s'est arrêté"
+                await asyncio.sleep(0.2)  # laisse _drain lire les derniers messages
+                self.error = f"rtl_power s'est arrêté : {self._last_err or '?'}"
                 break
             parts = [p.strip() for p in line.decode().split(",")]
             if len(parts) < 7:

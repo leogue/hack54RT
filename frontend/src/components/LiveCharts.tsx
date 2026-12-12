@@ -105,10 +105,10 @@ export function SpectrumChart({ sweep }: { sweep: LiveState["rfSweep"] }) {
                         dataKey="f"
                         type="number"
                         domain={["dataMin", "dataMax"]}
+                        ticks={niceTicks(data[0]?.f, data[data.length - 1]?.f)}
                         stroke={th.axis}
                         fontSize={11}
-                        unit=" MHz"
-                        tickFormatter={(v) => Number(v).toFixed(0)}
+                        tickFormatter={(v) => `${Number(v).toFixed(0)} MHz`}
                     />
                     <YAxis domain={["auto", "auto"]} stroke={th.axis} fontSize={11} unit=" dB" width={60} />
                     <Tooltip
@@ -166,4 +166,15 @@ export function RfPeakChart({ peaks, annotations }: { peaks: LiveState["rfPeak"]
             </ResponsiveContainer>
         </div>
     );
+}
+
+/** Graduations « rondes » (ex. tous les 200 MHz sur 400-1700 MHz). */
+function niceTicks(min?: number, max?: number, target = 7): number[] | undefined {
+    if (min == null || max == null || !(max > min)) return undefined;
+    const raw = (max - min) / target;
+    const mag = 10 ** Math.floor(Math.log10(raw));
+    const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? 10 * mag;
+    const out: number[] = [];
+    for (let v = Math.ceil(min / step) * step; v <= max; v += step) out.push(Math.round(v * 1000) / 1000);
+    return out;
 }

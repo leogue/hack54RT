@@ -1,5 +1,6 @@
 import csv
 import io
+import json
 import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -24,6 +25,7 @@ from .schemas import (
     RecordingOut,
     RecordingPatch,
     RecordingStart,
+    WifiChannels,
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -78,9 +80,19 @@ async def status():
 @app.post("/api/capture/start")
 async def capture_start(body: CaptureStart):
     try:
+        await engine.set_wifi_channels(body.wifi_channels)
         await engine.start_capture(body.collectors)
     except ValueError as e:
         raise HTTPException(400, str(e))
+    return engine.status()
+
+
+@app.post("/api/capture/wifi-channels")
+async def capture_wifi_channels(body: WifiChannels):
+    """Change les canaux Wi-Fi écoutés, même pendant une capture (liste vide = balayage par défaut)."""
+    if any(c < 1 or c > 233 for c in body.channels):
+        raise HTTPException(400, "canal Wi-Fi invalide")
+    await engine.set_wifi_channels(body.channels)
     return engine.status()
 
 
@@ -170,6 +182,8 @@ async def start_recording(body: RecordingStart, db: AsyncSession = Depends(get_d
         raise HTTPException(409, "Un enregistrement est déjà en cours")
     names = body.collectors if body.collectors else (list(engine.collectors) or ["simulated"])
     try:
+        if body.wifi_channels is not None:
+            await engine.set_wifi_channels(body.wifi_channels)
         await engine.start_capture(names)
     except ValueError as e:
         raise HTTPException(400, str(e))
@@ -185,6 +199,10 @@ async def start_recording(body: RecordingStart, db: AsyncSession = Depends(get_d
     await db.commit()
     rec = await db.get(Recording, rec.id)
     engine.recording_id = rec.id
+    files = engine.set_recording_files(rec.id)
+    if files:
+        rec.files = files
+        await db.commit()
     await engine.broadcast_status()
     return await _recording_out(db, rec)
 
@@ -195,6 +213,7 @@ async def stop_recording(db: AsyncSession = Depends(get_db)):
     if rid is None:
         return None
     engine.recording_id = None
+    engine.set_recording_files(None)
     rec = await db.get(Recording, rid)
     rec.ended_at = utcnow()
     await db.commit()
@@ -269,13 +288,13 @@ async def export_csv(rid: int, db: AsyncSession = Depends(get_db)):
     obs = (await db.scalars(select(Observation).where(Observation.recording_id == rid).order_by(Observation.ts))).all()
     anns = (await db.scalars(select(Annotation).where(Annotation.recording_id == rid))).all()
     rows = [
-        (o.ts, "obs", o.source, o.kind, o.mac, o.ssid, o.rssi, o.channel, o.freq_hz, o.power_db, "")
+        (o.ts, "obs", o.source, o.kind, o.mac, o.ssid, o.rssi, o.channel, o.freq_hz, o.power_db, o.frame_len, json.dumps(o.extra, separators=(",", ":")) if o.extra else "", "")
         for o in obs
-    ] + [(a.ts, "annotation", "", a.label, "", "", "", "", "", "", a.note or "") for a in anns]
+    ] + [(a.ts, "annotation", "", a.label, "", "", "", "", "", "", "", "", a.note or "") for a in anns]
     rows.sort(key=lambda r: r[0])
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["ts", "type", "source", "kind", "mac", "ssid", "rssi", "channel", "freq_hz", "power_db", "note"])
+    w.writerow(["ts", "type", "source", "kind", "mac", "ssid", "rssi", "channel", "freq_hz", "power_db", "frame_len", "extra", "note"])
     for r in rows:
         w.writerow([r[0].astimezone(timezone.utc).isoformat(), *r[1:]])
     buf.seek(0)

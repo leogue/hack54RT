@@ -57,6 +57,7 @@ class Recording(Base):
     collectors: Mapped[list] = mapped_column(JSON, default=list)
     started_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
     ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    files: Mapped[list | None] = mapped_column(JSON, nullable=True)  # captures brutes (pcap) de l'enregistrement
 
     drone: Mapped[Drone | None] = relationship(lazy="joined")
 
@@ -85,4 +86,5 @@ class Observation(Base):
     channel: Mapped[int | None] = mapped_column(Integer, nullable=True)
     freq_hz: Mapped[float | None] = mapped_column(Float, nullable=True)
     power_db: Mapped[float | None] = mapped_column(Float, nullable=True)
+    frame_len: Mapped[int | None] = mapped_column(Integer, nullable=True)  # taille de la trame Wi-Fi (octets)
     extra: Mapped[dict | None] = mapped_column(JSON, nullable=True)

@@ -29,7 +29,7 @@ if [ ! -f .env ]; then
 DATABASE_URL=sqlite+aiosqlite:///$APP/hack54.db
 WIFI_IFACE=auto
 DATA_DIR=$APP/data
-RTL_POWER_RANGE=2400M:2500M:500k
+RTL_POWER_RANGE=400M:1700M:1M
 RTL_POWER_GAIN=30
 EOF
 else
