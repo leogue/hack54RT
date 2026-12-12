@@ -5,11 +5,7 @@ import { useState } from "react";
 import { getApiUrl, setApiUrl } from "../lib/api";
 import { useLive } from "../lib/live";
 
-const NAV: { to: "/record" | "/recordings" | "/drones"; icon: IconName; label: string }[] = [
-    { to: "/record", icon: "record", label: "Record (live)" },
-    { to: "/recordings", icon: "database", label: "Enregistrements" },
-    { to: "/drones", icon: "drone", label: "Drones" },
-];
+const NAV: { to: "/data"; icon: IconName; label: string }[] = [{ to: "/data", icon: "database", label: "Données" }];
 
 const RAIL_TIP = { offset: { enabled: true, options: { offset: [0, 8] as [number, number] } } };
 
@@ -25,7 +21,7 @@ export function Layout() {
                     <Tooltip key={n.to} content={n.label} placement="right" compact minimal modifiers={RAIL_TIP}>
                         <Link to={n.to} className="rail-item" activeProps={{ className: "active" }}>
                             <Icon icon={n.icon} size={16} />
-                            {n.to === "/record" && recording && <span className="rail-rec-dot" />}
+                            {recording && <span className="rail-rec-dot" />}
                         </Link>
                     </Tooltip>
                 ))}

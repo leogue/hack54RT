@@ -58,9 +58,6 @@ export function DronesPage() {
 
     return (
         <>
-            <div className="page-header">
-                <h1 className="pu6-title-md">Drones de référence</h1>
-            </div>
             <div className="grid grid-record">
                 <section className="panel">
                     <h3 className="panel-title pu6-heading-xs">Ajouter un drone</h3>

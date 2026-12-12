@@ -330,3 +330,41 @@ td.row-action {
 tr:not(:hover) td.row-action .pu6-button {
     visibility: hidden;
 }
+
+/* ---- onglets de la page Données ---- */
+.data-tabs {
+    margin: calc(-1 * var(--space-2)) 0 var(--space-5);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.data-tab-title {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.tab-rec-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--status-danger);
+    animation: blink 1.2s infinite;
+}
+
+/* ---- focus : rien au clic souris, discret au clavier ---- */
+.app :focus:not(:focus-visible) {
+    outline: none;
+}
+
+.data-tabs .pu6-tab:focus-visible {
+    outline: none;
+    background: var(--bg-3);
+    border-radius: var(--radius-sm);
+}
+
+.rail-item:focus-visible,
+.app .pu6-button:focus-visible {
+    outline: 1px solid var(--border-default);
+    outline-offset: 1px;
+}

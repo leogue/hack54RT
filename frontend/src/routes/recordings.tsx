@@ -50,7 +50,6 @@ export function RecordingsPage() {
     return (
         <>
             <div className="page-header">
-                <h1 className="pu6-title-md">Enregistrements</h1>
                 <InputGroup leftIcon="search" placeholder="Filtrer nom / drone" value={filter} onValueChange={setFilter} />
                 <Button minimal icon="refresh" onClick={() => recsQ.refetch()} />
             </div>

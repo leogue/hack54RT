@@ -165,7 +165,6 @@ export function RecordPage() {
     return (
         <>
             <div className="page-header">
-                <h1 className="pu6-title-md">Record</h1>
                 {recording ? (
                     <Tag intent="danger" icon="record" large>
                         ENREGISTREMENT
