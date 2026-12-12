@@ -27,13 +27,13 @@ echo "==> .env"
 if [ ! -f .env ]; then
     cat > .env <<EOF
 DATABASE_URL=sqlite+aiosqlite:///$APP/hack54.db
-WIFI_IFACE=$IFACE
+WIFI_IFACE=auto
 DATA_DIR=$APP/data
 RTL_POWER_RANGE=2400M:2500M:500k
 RTL_POWER_GAIN=30
 EOF
 else
-    sed -i "s/^WIFI_IFACE=.*/WIFI_IFACE=$IFACE/" .env
+    sed -i "s/^WIFI_IFACE=.*/WIFI_IFACE=auto/" .env
 fi
 mkdir -p "$APP/data"
 

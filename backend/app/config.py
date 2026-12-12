@@ -7,8 +7,8 @@ class Settings(BaseSettings):
     # postgresql+asyncpg://... ou sqlite+aiosqlite:///./hack54.db (fallback sans Docker)
     database_url: str = "postgresql+asyncpg://hack54:hack54@localhost:5432/hack54"
 
-    # Interface Wi-Fi en mode monitor (ALFA). Ex : wlan1mon
-    wifi_iface: str = "wlan1"
+    # Interface Wi-Fi de capture (ALFA). "auto" = première carte Wi-Fi USB, jamais le Wi-Fi intégré
+    wifi_iface: str = "auto"
     # Canaux à balayer (vide = ne pas changer de canal)
     wifi_channels: str = "1,6,11,36,40,44,48,149,153,157,161"
     wifi_hop_interval: float = 0.3

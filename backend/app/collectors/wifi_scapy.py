@@ -1,9 +1,8 @@
 """Capture Wi-Fi réelle via Scapy sur une interface en mode monitor (ALFA).
 
-Préparer l'interface sur le Pi (une fois) :
-    sudo airmon-ng check kill
-    sudo ip link set wlan1 down && sudo iw dev wlan1 set type monitor && sudo ip link set wlan1 up
-ou `sudo airmon-ng start wlan1` (l'interface devient alors wlan1mon : mettre WIFI_IFACE=wlan1mon).
+WIFI_IFACE=auto (défaut) : prend la première interface Wi-Fi USB (jamais le Wi-Fi intégré
+brcmfmac qui porte le SSH). Au démarrage de la capture, l'interface est passée en monitor si besoin
+(utile après un rebranchement à chaud). Ne pas utiliser `airmon-ng check kill` : il coupe wlan0.
 
 Le backend doit tourner en root (ou avec CAP_NET_RAW/CAP_NET_ADMIN) pour sniffer et changer de canal.
 Chaque démarrage écrit aussi un pcap brut dans DATA_DIR (relisible avec Wireshark / airodump).
@@ -19,6 +18,31 @@ import time
 
 from ..config import settings
 from .base import Collector
+
+
+def _iface() -> str | None:
+    """Interface configurée, ou en mode auto la première interface Wi-Fi USB (pas brcmfmac)."""
+    if settings.wifi_iface != "auto":
+        return settings.wifi_iface if os.path.exists(f"/sys/class/net/{settings.wifi_iface}") else None
+    for name in sorted(os.listdir("/sys/class/net")) if os.path.isdir("/sys/class/net") else []:
+        base = f"/sys/class/net/{name}"
+        if not os.path.exists(f"{base}/phy80211"):
+            continue
+        driver = os.path.basename(os.path.realpath(f"{base}/device/driver")) if os.path.exists(f"{base}/device/driver") else ""
+        if driver and driver != "brcmfmac":
+            return name
+    return None
+
+
+def _ensure_monitor(iface: str) -> None:
+    """Passe l'interface en monitor si elle ne l'est pas (le backend tourne en root)."""
+    info = subprocess.run(["iw", "dev", iface, "info"], capture_output=True, text=True).stdout
+    if "type monitor" in info:
+        return
+    subprocess.run(["nmcli", "device", "set", iface, "managed", "no"], capture_output=True)
+    subprocess.run(["ip", "link", "set", iface, "down"], check=True)
+    subprocess.run(["iw", "dev", iface, "set", "type", "monitor"], check=True)
+    subprocess.run(["ip", "link", "set", iface, "up"], check=True)
 
 
 def _freq_to_channel(freq: int | None) -> int | None:
@@ -38,7 +62,7 @@ def _freq_to_channel(freq: int | None) -> int | None:
 class WifiScapyCollector(Collector):
     name = "wifi"
     label = "Wi-Fi (ALFA monitor)"
-    description = f"Sniff 802.11 avec Scapy sur {settings.wifi_iface} + saut de canaux"
+    description = "Sniff 802.11 avec Scapy (ALFA en monitor) + saut de canaux"
 
     def __init__(self, emit):
         super().__init__(emit)
@@ -47,6 +71,7 @@ class WifiScapyCollector(Collector):
         self._hop_stop = threading.Event()
         self._hop_thread: threading.Thread | None = None
         self._channel: int | None = None
+        self._iface: str | None = None
 
     @classmethod
     def availability(cls):
@@ -54,17 +79,24 @@ class WifiScapyCollector(Collector):
             import scapy.all  # noqa: F401
         except Exception:
             return False, "scapy non installé (uv sync --extra capture)"
-        if not os.path.exists(f"/sys/class/net/{settings.wifi_iface}"):
+        if not _iface():
+            if settings.wifi_iface == "auto":
+                return False, "aucune carte Wi-Fi USB (ALFA) détectée"
             return False, f"interface {settings.wifi_iface} introuvable"
         return True, None
 
     async def start(self) -> None:
         from scapy.all import AsyncSniffer, PcapWriter
 
+        self._iface = _iface()
+        if not self._iface:
+            raise RuntimeError("aucune carte Wi-Fi USB (ALFA) détectée")
+        _ensure_monitor(self._iface)
+
         os.makedirs(settings.data_dir, exist_ok=True)
         path = os.path.join(settings.data_dir, f"wifi_{time.strftime('%Y%m%d_%H%M%S')}.pcap")
         self._writer = PcapWriter(path, append=False, sync=True)
-        self._sniffer = AsyncSniffer(iface=settings.wifi_iface, prn=self._on_packet, store=False)
+        self._sniffer = AsyncSniffer(iface=self._iface, prn=self._on_packet, store=False)
         self._sniffer.start()
 
         channels = [int(c) for c in settings.wifi_channels.split(",") if c.strip()]
@@ -90,7 +122,7 @@ class WifiScapyCollector(Collector):
         while not self._hop_stop.is_set():
             ch = channels[i % len(channels)]
             r = subprocess.run(
-                ["iw", "dev", settings.wifi_iface, "set", "channel", str(ch)], capture_output=True
+                ["iw", "dev", self._iface, "set", "channel", str(ch)], capture_output=True
             )
             if r.returncode == 0:
                 self._channel = ch
