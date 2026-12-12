@@ -31,6 +31,7 @@ export interface RemoteIdDrone {
 export interface LiveState {
     connected: boolean;
     status: Status | null;
+    statusAt: number; // Date.now() à la réception du dernier statut
     devices: Map<string, Device>;
     remoteIds: Map<string, RemoteIdDrone>;
     rfSweep: { f0: number; step: number; bins: number[]; t: number } | null;
@@ -43,6 +44,7 @@ export interface LiveState {
 let state: LiveState = {
     connected: false,
     status: null,
+    statusAt: 0,
     devices: new Map(),
     remoteIds: new Map(),
     rfSweep: null,
@@ -143,7 +145,7 @@ function connect() {
         if (msg.type === "status") {
             const { type: _t, ...status } = msg;
             const prev = state.status?.recording_id;
-            const patch: Partial<LiveState> = { status: status as Status };
+            const patch: Partial<LiveState> = { status: status as Status, statusAt: Date.now() };
             if (status.recording_id !== prev && status.recording_id != null) patch.annotations = [];
             emit(patch);
         } else if (msg.type === "observations") {

@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+import time
 import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -199,6 +200,7 @@ async def start_recording(body: RecordingStart, db: AsyncSession = Depends(get_d
     await db.commit()
     rec = await db.get(Recording, rec.id)
     engine.recording_id = rec.id
+    engine.recording_mono = time.monotonic()
     files = engine.set_recording_files(rec.id)
     if files:
         rec.files = files
@@ -213,6 +215,7 @@ async def stop_recording(db: AsyncSession = Depends(get_db)):
     if rid is None:
         return None
     engine.recording_id = None
+    engine.recording_mono = None
     engine.set_recording_files(None)
     rec = await db.get(Recording, rid)
     rec.ended_at = utcnow()

@@ -148,7 +148,15 @@ export function RecordPage() {
         const i = setInterval(() => setNow(Date.now()), 500);
         return () => clearInterval(i);
     }, []);
-    const elapsed = current ? now - new Date(current.started_at).getTime() : 0;
+    // Chrono basé sur l'horloge monotone du serveur (insensible aux sauts d'heure du Pi et
+    // à l'écart d'horloge navigateur / Pi) ; repli sur started_at avec un ancien backend.
+    const serverElapsed = live.status?.recording_elapsed;
+    const elapsed =
+        serverElapsed != null
+            ? serverElapsed * 1000 + (now - live.statusAt)
+            : current
+              ? now - new Date(current.started_at).getTime()
+              : 0;
 
     // ---- appareils ----
     const [filter, setFilter] = useState("");

@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 from datetime import datetime, timezone
 
 from fastapi import WebSocket
@@ -28,6 +29,8 @@ class Engine:
     def __init__(self) -> None:
         self.collectors: dict[str, Collector] = {}
         self.recording_id: int | None = None
+        # Horloge monotone : le chrono ne saute pas si l'heure système change (Pi sans RTC + NTP)
+        self.recording_mono: float | None = None
         self.clients: set[WebSocket] = set()
         self._buffer: list[dict] = []
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -116,6 +119,12 @@ class Engine:
             "recording_id": self.recording_id,
             "stats": self.stats,
             "wifi_channels": self.wifi_channels,
+            "server_time": time.time(),
+            "recording_elapsed": (
+                time.monotonic() - self.recording_mono
+                if self.recording_id is not None and self.recording_mono is not None
+                else None
+            ),
         }
 
     # ---------- WebSocket ----------

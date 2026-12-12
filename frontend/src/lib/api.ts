@@ -79,6 +79,8 @@ export interface Status {
     recording_id: number | null;
     stats: { received: number; stored: number };
     wifi_channels?: number[] | null;
+    server_time?: number;
+    recording_elapsed?: number | null;
 }
 
 export interface Observation {
