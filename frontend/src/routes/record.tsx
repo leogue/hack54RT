@@ -1,12 +1,4 @@
-import {
-    Button,
-    Checkbox,
-    FormGroup,
-    HTMLSelect,
-    HTMLTable,
-    InputGroup,
-    Tag,
-} from "@proteus-uikit/core";
+import { Button, Checkbox, FormGroup, HTMLSelect, HTMLTable, InputGroup, Tag } from "@proteus-uikit/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { RfPeakChart, RssiChart, SpectrumChart } from "../components/LiveCharts";
@@ -35,7 +27,10 @@ export function RecordPage() {
         queryKey: ["collectors", capturing],
         queryFn: () => api<CollectorInfo[]>("/api/collectors"),
     });
-    const dronesQ = useQuery({ queryKey: ["drones"], queryFn: () => api<Drone[]>("/api/drones") });
+    const dronesQ = useQuery({
+        queryKey: ["drones"],
+        queryFn: () => api<Drone[]>("/api/drones"),
+    });
     const currentQ = useQuery({
         queryKey: ["recording-current", recordingId],
         queryFn: () => api<Recording | null>("/api/recordings/current"),
@@ -45,7 +40,9 @@ export function RecordPage() {
     // Recharger les annotations de l'enregistrement en cours (ex : après un refresh de page)
     useEffect(() => {
         if (recordingId == null) return;
-        api<Annotation[]>(`/api/recordings/${recordingId}/annotations`).then(setAnnotations).catch(() => {});
+        api<Annotation[]>(`/api/recordings/${recordingId}/annotations`)
+            .then(setAnnotations)
+            .catch(() => {});
     }, [recordingId]);
 
     // ---- formulaire ----
@@ -57,9 +54,11 @@ export function RecordPage() {
     const activeChannels = live.status?.wifi_channels ?? null;
     const wifiRunning = live.status?.capture.collectors.includes("wifi") ?? false;
     const available = collectorsQ.data?.filter((c) => c.available) ?? [];
-    const chosen = selectedCollectors ?? (available.some((c) => c.name !== "simulated")
-        ? available.filter((c) => c.name !== "simulated").map((c) => c.name)
-        : ["simulated"]);
+    const chosen =
+        selectedCollectors ??
+        (available.some((c) => c.name !== "simulated")
+            ? available.filter((c) => c.name !== "simulated").map((c) => c.name)
+            : ["simulated"]);
 
     const invalidate = () => {
         qc.invalidateQueries({ queryKey: ["recording-current"] });
@@ -70,7 +69,12 @@ export function RecordPage() {
         mutationFn: () =>
             api<Recording>("/api/recordings/start", {
                 method: "POST",
-                json: { name: name || null, drone_id: droneId, collectors: chosen, wifi_channels: wifiChannels },
+                json: {
+                    name: name || null,
+                    drone_id: droneId,
+                    collectors: chosen,
+                    wifi_channels: wifiChannels,
+                },
             }),
         onSuccess: () => {
             setAnnotations([]);
@@ -86,13 +90,15 @@ export function RecordPage() {
     });
     const startCap = useMutation({
         mutationFn: () =>
-            api("/api/capture/start", { method: "POST", json: { collectors: chosen, wifi_channels: wifiChannels } }),
+            api("/api/capture/start", {
+                method: "POST",
+                json: { collectors: chosen, wifi_channels: wifiChannels },
+            }),
         onSuccess: invalidate,
         onError: notifyError,
     });
     const setChannels = useMutation({
-        mutationFn: (channels: number[]) =>
-            api("/api/capture/wifi-channels", { method: "POST", json: { channels } }),
+        mutationFn: (channels: number[]) => api("/api/capture/wifi-channels", { method: "POST", json: { channels } }),
         onError: notifyError,
     });
     /** Fixe les canaux écoutés ; appliqué tout de suite si la capture Wi-Fi tourne. */
@@ -107,7 +113,10 @@ export function RecordPage() {
     });
     const annotate = useMutation({
         mutationFn: (body: { label: string; note?: string }) =>
-            api<Annotation>("/api/recordings/current/annotations", { method: "POST", json: body }),
+            api<Annotation>("/api/recordings/current/annotations", {
+                method: "POST",
+                json: body,
+            }),
         onError: notifyError,
     });
     const delAnnotation = useMutation({
@@ -146,10 +155,13 @@ export function RecordPage() {
     const [pinned, setPinned] = useState<string[]>([]);
     const droneMac = (current?.drone?.mac ?? dronesQ.data?.find((d) => d.id === droneId)?.mac ?? "").toLowerCase();
     const devices = useMemo(() => [...live.devices.values()], [live.version]); // eslint-disable-line react-hooks/exhaustive-deps
-    const droneChannel = droneMac ? live.devices.get(droneMac)?.channel ?? null : null;
+    const droneChannel = droneMac ? (live.devices.get(droneMac)?.channel ?? null) : null;
     const tRef = Math.max(0, ...devices.map((d) => d.lastSeen));
     const filtered = devices
-        .filter((d) => !filter || d.mac.includes(filter.toLowerCase()) || d.ssid?.toLowerCase().includes(filter.toLowerCase()))
+        .filter(
+            (d) =>
+                !filter || d.mac.includes(filter.toLowerCase()) || d.ssid?.toLowerCase().includes(filter.toLowerCase()),
+        )
         .sort((a, b) => (b.lastRssi ?? -999) - (a.lastRssi ?? -999));
     const charted: Device[] = pinned.length
         ? pinned.map((m) => live.devices.get(m)).filter((d): d is Device => !!d)
@@ -157,29 +169,26 @@ export function RecordPage() {
               ...devices.filter((d) => droneMac && d.mac === droneMac),
               ...filtered.filter((d) => d.mac !== droneMac && tRef - d.lastSeen < 10_000).slice(0, 4),
           ];
-    const togglePin = (mac: string) =>
-        setPinned((p) => (p.includes(mac) ? p.filter((m) => m !== mac) : [...p, mac]));
+    const togglePin = (mac: string) => setPinned((p) => (p.includes(mac) ? p.filter((m) => m !== mac) : [...p, mac]));
 
     const recording = recordingId != null;
 
     return (
         <>
-            <div className="page-header">
-                {recording ? (
-                    <Tag intent="danger" icon="record" large>
-                        ENREGISTREMENT
-                    </Tag>
-                ) : capturing ? (
-                    <Tag intent="primary" icon="feed" large>
-                        LIVE (non enregistré)
-                    </Tag>
-                ) : (
-                    <Tag minimal large>
-                        À l'arrêt
-                    </Tag>
-                )}
-                <span className="muted mono">{live.rate.toFixed(0)} obs/s</span>
-            </div>
+            {(recording || capturing) && (
+                <div className="page-header">
+                    {recording ? (
+                        <Tag intent="danger" icon="record" large>
+                            ENREGISTREMENT
+                        </Tag>
+                    ) : (
+                        <Tag minimal intent="primary" icon="feed" large>
+                            LIVE
+                        </Tag>
+                    )}
+                    <span className="muted mono">{live.rate.toFixed(0)} obs/s</span>
+                </div>
+            )}
 
             <div className="grid grid-record">
                 {/* ------------ colonne contrôle ------------ */}
@@ -273,7 +282,9 @@ export function RecordPage() {
                                                 value={channelsText}
                                                 intent={channelsText && !wifiChannels.length ? "danger" : "none"}
                                                 onValueChange={setChannelsText}
-                                                onKeyDown={(e) => e.key === "Enter" && wifiRunning && setChannels.mutate(wifiChannels)}
+                                                onKeyDown={(e) =>
+                                                    e.key === "Enter" && wifiRunning && setChannels.mutate(wifiChannels)
+                                                }
                                             />
                                             {wifiRunning && (
                                                 <Button
@@ -319,57 +330,57 @@ export function RecordPage() {
                         )}
                     </section>
 
-                    <section className="panel">
-                        <h3 className="panel-title pu6-heading-xs">
-                            Annotations
-                            {!recording && <span className="muted pu6-caption">démarrer un enregistrement</span>}
-                        </h3>
-                        <div className="annot-grid">
-                            {ANNOTATION_TYPES.map((t) => (
-                                <Button
-                                    key={t.label}
-                                    icon={t.icon}
-                                    disabled={!recording}
-                                    onClick={() => {
-                                        annotate.mutate({ label: t.label, note: note || undefined });
-                                        setNote("");
-                                    }}
-                                >
-                                    {t.text}
-                                    <span className="kbd">{t.key.toUpperCase()}</span>
-                                </Button>
-                            ))}
-                        </div>
-                        <InputGroup
-                            style={{ marginTop: 8 }}
-                            placeholder="Note jointe à la prochaine annotation (optionnel)"
-                            value={note}
-                            onValueChange={setNote}
-                            disabled={!recording}
-                            onKeyDown={(e) => {
-                                if (e.key === "Enter" && recording) {
-                                    annotate.mutate({ label: "marker", note: note || undefined });
-                                    setNote("");
-                                }
-                            }}
-                        />
-                        <ul className="timeline" style={{ marginTop: 12 }}>
-                            {[...live.annotations].reverse().map((a) => (
-                                <li key={a.id}>
-                                    <span className="mono muted">{fmtTime(new Date(a.ts).getTime())}</span>
-                                    <span>{annotationText(a.label)}</span>
-                                    {a.note && <span className="muted">— {a.note}</span>}
-                                    <span style={{ flex: 1 }} />
+                    {recording && (
+                        <section className="panel">
+                            <h3 className="panel-title pu6-heading-xs">Annotations</h3>
+                            <div className="annot-grid">
+                                {ANNOTATION_TYPES.map((t) => (
                                     <Button
-                                        minimal
-                                        small
-                                        icon="cross"
-                                        onClick={() => delAnnotation.mutate(a.id)}
-                                    />
-                                </li>
-                            ))}
-                        </ul>
-                    </section>
+                                        key={t.label}
+                                        icon={t.icon}
+                                        endIcon={<span className="kbd">{t.key.toUpperCase()}</span>}
+                                        alignText="left"
+                                        fill
+                                        onClick={() => {
+                                            annotate.mutate({
+                                                label: t.label,
+                                                note: note || undefined,
+                                            });
+                                            setNote("");
+                                        }}
+                                    >
+                                        {t.text}
+                                    </Button>
+                                ))}
+                            </div>
+                            <InputGroup
+                                style={{ marginTop: 8 }}
+                                placeholder="Note jointe à la prochaine annotation (optionnel)"
+                                value={note}
+                                onValueChange={setNote}
+                                onKeyDown={(e) => {
+                                    if (e.key === "Enter" && recording) {
+                                        annotate.mutate({
+                                            label: "marker",
+                                            note: note || undefined,
+                                        });
+                                        setNote("");
+                                    }
+                                }}
+                            />
+                            <ul className="timeline" style={{ marginTop: 12 }}>
+                                {[...live.annotations].reverse().map((a) => (
+                                    <li key={a.id}>
+                                        <span className="mono muted">{fmtTime(new Date(a.ts).getTime())}</span>
+                                        <span>{annotationText(a.label)}</span>
+                                        {a.note && <span className="muted">— {a.note}</span>}
+                                        <span style={{ flex: 1 }} />
+                                        <Button minimal small icon="cross" onClick={() => delAnnotation.mutate(a.id)} />
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    )}
                 </div>
 
                 {/* ------------ colonne visualisation ------------ */}
@@ -378,7 +389,7 @@ export function RecordPage() {
                         <h3 className="panel-title pu6-heading-xs">
                             RSSI Wi-Fi (2 min)
                             <span className="muted pu6-caption">
-                                    {pinned.length ? "Appareils épinglés" : "Drone + 4 plus forts"} · cliquer une ligne pour
+                                {pinned.length ? "Appareils épinglés" : "Drone + 4 plus forts"} · cliquer une ligne pour
                                 épingler
                             </span>
                         </h3>
@@ -451,7 +462,9 @@ export function RecordPage() {
                                                     {ci >= 0 && (
                                                         <span
                                                             className="swatch"
-                                                            style={{ background: PALETTE[ci % PALETTE.length] }}
+                                                            style={{
+                                                                background: PALETTE[ci % PALETTE.length],
+                                                            }}
                                                         />
                                                     )}
                                                     {d.mac}
@@ -462,7 +475,9 @@ export function RecordPage() {
                                                 <td className="mono">{d.lastRssi?.toFixed(0) ?? ""}</td>
                                                 <td className="mono muted">{d.maxRssi?.toFixed(0) ?? ""}</td>
                                                 <td className="mono">{d.count}</td>
-                                                <td className="mono muted">{((tRef - d.lastSeen) / 1000).toFixed(0)} s</td>
+                                                <td className="mono muted">
+                                                    {((tRef - d.lastSeen) / 1000).toFixed(0)} s
+                                                </td>
                                                 <td className="row-action">
                                                     {d.channel != null && (
                                                         <Button
@@ -483,7 +498,11 @@ export function RecordPage() {
                                 </tbody>
                             </HTMLTable>
                             {filtered.length === 0 && (
-                                <Empty description={devices.length ? "Aucun résultat pour ce filtre" : "Aucun émetteur détecté"} />
+                                <Empty
+                                    description={
+                                        devices.length ? "Aucun résultat pour ce filtre" : "Aucun émetteur détecté"
+                                    }
+                                />
                             )}
                         </div>
                     </section>

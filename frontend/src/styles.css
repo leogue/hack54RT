@@ -230,6 +230,10 @@ body {
     justify-content: flex-start;
 }
 
+.annot-grid .pu6-button .pu6-button-text {
+    flex: 1;
+}
+
 .kbd {
     font-family: var(--font-mono);
     font-size: 11px;
